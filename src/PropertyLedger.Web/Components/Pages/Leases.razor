@@ -277,7 +277,7 @@ else
                     }
                     @if (kbExpanded.Contains(k.Id))
                     {
-                        <div class="rich-view mt-2">@((MarkupString)(k.Content ?? ""))</div>
+                        <div class="rich-view mt-2">@((MarkupString)HtmlText.Sanitize(k.Content))</div>
                     }
                     else
                     {

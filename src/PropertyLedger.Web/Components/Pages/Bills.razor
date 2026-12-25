@@ -353,7 +353,7 @@
             {
                 <div class="col-12">
                     <div class="fw-semibold mb-2">备注</div>
-                    <div class="rich-view">@((MarkupString)selected.Note)</div>
+                    <div class="rich-view">@((MarkupString)HtmlText.Sanitize(selected.Note))</div>
                 </div>
             }
         </div>

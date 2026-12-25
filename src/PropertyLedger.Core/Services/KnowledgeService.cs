@@ -32,7 +32,7 @@ public class KnowledgeService
         var entry = new KnowledgeEntry
         {
             Title = RequireTitle(title),
-            Content = content,
+            Content = HtmlText.Sanitize(content),
             Category = category,
             LeaseId = leaseId,
             CreatedAt = DateTime.Now,
@@ -49,7 +49,7 @@ public class KnowledgeService
         var entry = await _db.Knowledge.FindAsync(new object[] { id }, ct)
                     ?? throw new DomainException("经验条目不存在或已被删除。");
         entry.Title = RequireTitle(title);
-        entry.Content = content;
+        entry.Content = HtmlText.Sanitize(content);
         entry.Category = category;
         entry.UpdatedAt = DateTime.Now;
         await _db.SaveChangesAsync(ct);

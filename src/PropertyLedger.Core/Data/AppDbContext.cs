@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PropertyLedger.Core.Models;
+using PropertyLedger.Core.Services;
 
 namespace PropertyLedger.Core.Data;
 
@@ -21,6 +22,37 @@ public class AppDbContext : DbContext
     public DbSet<AppUser> Users => Set<AppUser>();
     public DbSet<Setting> Settings => Set<Setting>();
     public DbSet<KnowledgeEntry> Knowledge => Set<KnowledgeEntry>();
+
+    // ── 富文本字段入库清洗（防存储型 XSS，与界面层渲染清洗构成双保险）──
+    // Note（物业/房间/租客/账单等）与 Content（经验库）统一在保存前过白名单清洗；
+    // 无论经由哪个服务 / 页面写入都会被覆盖到。
+    private void SanitizeRichTextFields()
+    {
+        foreach (var entry in ChangeTracker.Entries())
+        {
+            if (entry.State is not (EntityState.Added or EntityState.Modified)) continue;
+            foreach (var prop in entry.Properties)
+            {
+                if (prop.Metadata.ClrType != typeof(string)) continue;
+                var name = prop.Metadata.Name;
+                if (name != "Note" && name != "Content") continue;
+                if (prop.CurrentValue is not string value || value.Length == 0) continue;
+                prop.CurrentValue = HtmlText.Sanitize(value);
+            }
+        }
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        SanitizeRichTextFields();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        SanitizeRichTextFields();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
 
     protected override void OnModelCreating(ModelBuilder b)
     {

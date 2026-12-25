@@ -115,7 +115,7 @@ else
                     @if (expandedNotes.Contains(r.Id))
                     {
                         <tr class="note-expand">
-                            <td colspan="6" class="no-label"><div class="rich-view">@((MarkupString)(r.Note ?? ""))</div></td>
+                            <td colspan="6" class="no-label"><div class="rich-view">@((MarkupString)HtmlText.Sanitize(r.Note))</div></td>
                         </tr>
                     }
                 }

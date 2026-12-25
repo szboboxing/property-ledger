@@ -97,4 +97,35 @@ public class KnowledgeServiceTests : IDisposable
         await Assert.ThrowsAsync<DomainException>(
             () => Svc.UpdateAsync(99999, "t", null, KnowledgeCategory.Other));
     }
+
+    // ── 富文本 XSS 清洗（v2.5：与 fnOS 版 1.2.5 / JS 三端 v1.6 同源修复）──
+
+    [Fact]
+    public async Task Add_SanitizesDangerousHtml()
+    {
+        var payload = "<p>押金要写清</p><img src=\"/api/uploads/2026/a.png\" onerror=\"alert(1)\">" +
+                      "<script>alert(2)</script><a href=\"javascript:alert(3)\">点我</a>";
+        var entry = await Svc.AddAsync("XSS清洗", payload, KnowledgeCategory.Other);
+
+        Assert.Contains("押金要写清", entry.Content);
+        Assert.Contains("/api/uploads/2026/a.png", entry.Content); // 站内插图保留
+        Assert.DoesNotContain("onerror", entry.Content);           // 事件属性被移除
+        Assert.DoesNotContain("script", entry.Content);            // script 块被整块删除
+        Assert.DoesNotContain("javascript:", entry.Content);      // 危险协议被移除
+        Assert.Contains("点我", entry.Content);                    // 链接文字保留（剥壳不删内容）
+    }
+
+    [Fact]
+    public async Task SaveChanges_SanitizesNoteFields()
+    {
+        // 入库拦截器：任何实体（含各模块 Note 字段）保存前统一清洗
+        var tenant = new Tenant { Name = "测试租客", Note = "<img src=x onerror=alert(1)><script>bad</script>正常备注" };
+        _db.Db.Tenants.Add(tenant);
+        await _db.Db.SaveChangesAsync();
+
+        Assert.DoesNotContain("onerror", tenant.Note);
+        Assert.DoesNotContain("script", tenant.Note);
+        Assert.DoesNotContain("src=x", tenant.Note);              // 非站内 / 非 http(s) 的 src 被移除
+        Assert.Contains("正常备注", tenant.Note);
+    }
 }

@@ -1,3 +1,27 @@
+# v2.5 发布说明
+
+## 富文本备注 XSS 安全修复（与 fnOS 版 1.2.5、HTML / PHP / Cloudflare 版 v1.6 同步）
+
+### 🔒 三层防御：入库清洗 + 渲染清洗 + 编辑器回填清洗
+- **入库清洗**：`AppDbContext.SaveChanges` 统一拦截全部实体的 `Note` / `Content` 富文本字段（物业、房间、租客、账单备注与经验库），经 `HtmlText.Sanitize` 白名单清洗后再落库——无论经由哪个页面 / 服务写入都被覆盖
+- **渲染清洗**：账单详情、租约页经验库、物业 / 房间 / 租客列表的备注展开等五处 `MarkupString` 输出统一过 `HtmlText.Sanitize`，**存量历史数据中的脏内容同样被拦截**
+- **编辑器回填清洗**：`richnote.js` 改用 DOMParser 独立文档解析清洗后再回填编辑器（不执行脚本、不加载图片），编辑旧数据同样安全
+
+### 🧹 清洗规则（与各端同源）
+- 整块删除：HTML 注释、`<script>` / `<style>`（连内容一起）
+- 属性移除：任意标签上的 `on*` 事件属性（含无引号形式）；`href` / `xlink:href` 上的 `javascript:` / `vbscript:` / `data:text|application` 协议
+- 标签白名单：`p br b strong i em u s strike ol ul li blockquote h1-h3 a code pre span div hr img`，白名单之外的标签剥壳保留文字内容
+- 插图保护：`img` 的 `src` 仅允许站内上传路径 `/api/uploads/…` 或 `http(s)://`，其余一律移除
+
+### 测试
+- 单元测试 117 → **119**，新增经验库 XSS 入库清洗、Note 字段保存清洗 2 个用例
+
+## 升级说明
+- 本版**无数据库结构变更**，无需迁移；`docker compose pull web && docker compose up -d web` 即可
+- 升级后存量脏数据在渲染与编辑时被实时拦截，重新保存一次即完成入库清洗
+
+---
+
 # v2.4 发布说明
 
 ## 浅色主题 + 租约修改后账单自动重算（与 HTML 单文件版 v1.4 同步）
